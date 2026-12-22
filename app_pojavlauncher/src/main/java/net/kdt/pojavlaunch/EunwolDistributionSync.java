@@ -42,7 +42,7 @@ public final class EunwolDistributionSync {
         }
         Thread thread = new Thread(() -> {
             try {
-                sync(Tools.DIR_GAME_NEW);
+                sync(new File(Tools.DIR_GAME_NEW));
             } catch (Exception e) {
                 Log.w(TAG, "은월 배포 동기화 실패", e);
             }
