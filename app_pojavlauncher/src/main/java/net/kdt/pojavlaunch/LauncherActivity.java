@@ -305,6 +305,7 @@ public class LauncherActivity extends BaseActivity {
 
         IconCacheJanitor.runJanitor();
         EunwolDistributionSync.syncAsync();
+        EunwolSetup.ensureProfileAsync();
         mRequestNotificationPermissionLauncher = registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
                 isAllowed -> {
