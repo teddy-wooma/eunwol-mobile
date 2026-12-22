@@ -850,6 +850,9 @@ public final class Tools {
 
         if(profile.isDemo()) mcArguments += " --demo";
 
+        // 은월마을 메인 서버 자동 접속
+        mcArguments += " --quickPlayMultiplayer giraffemc.com:25565";
+
         return JSONUtils.insertJSONValueList(splitAndFilterEmpty(mcArguments), varArgMap);
     }
 
