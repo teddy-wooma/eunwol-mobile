@@ -64,6 +64,11 @@ public final class EunwolSecureMods {
             String encName = entry.optString("file", "");
             String jarName = entry.optString("jar", "");
             if (encName.isEmpty() || jarName.isEmpty()) continue;
+            // PC 전용 대용량 에셋 모드는 Android 메모리 한도에서 복호화할 수 없다.
+            if (jarName.startsWith("giraffe-assets-")) {
+                Log.i(TAG, "Android 제외 보안 모드: " + jarName);
+                continue;
+            }
 
             File target = new File(modsDir, jarName);
             long plainSize = entry.optLong("plainSize", -1L);
