@@ -73,10 +73,13 @@
 
             <com.kdt.mcgui.mcVersionSpinner
                 android:id="@+id/mc_version_spinner"
-                android:layout_width="330dp"
+                android:layout_width="400dp"
                 android:layout_height="52dp"
                 android:background="@android:color/transparent"
                 android:drawableEnd="@drawable/spinner_arrow"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:singleLine="true"
                 app:drawableEndSize="@dimen/padding_heavy"
                 app:drawableStartIntegerScaling="true"
                 app:drawableStartSize="@dimen/_36sdp"

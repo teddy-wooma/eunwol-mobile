@@ -14,7 +14,7 @@
 
     <com.kdt.mcgui.mcAccountSpinner
         android:id="@+id/account_spinner"
-        android:layout_width="240dp"
+        android:layout_width="300dp"
         android:layout_height="52dp"
         android:dropDownWidth="250dp"
         android:dropDownVerticalOffset="52dp"
