@@ -430,8 +430,12 @@ public final class Tools {
         }
         LauncherProfiles.load();
         File gamedir = Tools.getGameDirPath(minecraftProfile);
+        EunwolLaunchOverlay.setStatus(activity, "은월 서버 승인 확인 중..");
         EunwolBackend.prepare(activity, minecraftAccount);
-        if (EunwolBackend.getSessionToken() != null) EunwolSecureMods.sync(gamedir);
+        if (EunwolBackend.getSessionToken() != null) {
+            EunwolLaunchOverlay.setStatus(activity, "보안 모드 준비 중..");
+            EunwolSecureMods.sync(gamedir);
+        }
         startControllableMitigation(activity, gamedir);
         startOldLegacy4JMitigation(activity, gamedir);
         if(affectedByLTWRenderDistanceIssue()) {
@@ -547,6 +551,8 @@ public final class Tools {
         String args = LauncherPreferences.PREF_CUSTOM_JAVA_ARGS;
         if(Tools.isValidString(minecraftProfile.javaArgs)) args = minecraftProfile.javaArgs;
         FFmpegPlugin.discover(activity);
+        EunwolLaunchOverlay.setStatus(activity, "Minecraft 26.2 시작 중..");
+        EunwolLaunchOverlay.hideAfter(activity, 2500L);
         JREUtils.launchJavaVM(activity, runtime, gamedir, javaArgList, args);
         // If we returned, this means that the JVM exit dialog has been shown and we don't need to be active anymore.
         // We never return otherwise. The process will be killed anyway, and thus we will become inactive

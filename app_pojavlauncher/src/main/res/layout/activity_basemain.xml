@@ -89,6 +89,11 @@
 			android:visibility="gone"
 			/>
 
+		<include
+			layout="@layout/view_eunwol_launch_wait"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent" />
+
 	</FrameLayout>
 
 	<ListView

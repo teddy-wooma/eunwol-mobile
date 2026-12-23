@@ -20,6 +20,10 @@
     <!-- AlertDialog title -->
     <string name="alerttitle_installmod">Select a mod installer</string>
 
+    <!-- Eunwol launch waiting screen -->
+    <string name="eunwol_launch_wait_title">게임 시작 준비 중..</string>
+    <string name="eunwol_launch_wait_status">은월마을 연결 준비 중..</string>
+
     <!-- Error messages -->
     <string name="error_fatal">은월 런처가 예기치 않게 종료되었습니다</string>
     <string name="error_no_version">No version!</string>
