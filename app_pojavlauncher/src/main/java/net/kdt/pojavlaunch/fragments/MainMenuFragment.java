@@ -87,7 +87,7 @@ public class MainMenuFragment extends Fragment {
         mStatusDot = view.findViewById(R.id.landing_status_dot);
         // PC 랜딩처럼 상단 계정 영역이 별하늘 위에 바로 놓이도록 기본 상태바/로그인 선을 제거한다.
         mAccountSpinner.setBackgroundColor(Color.TRANSPARENT);
-        mAccountSpinner.setWillNotDraw(true);
+        mAccountSpinner.setShowLoginBar(false);
 
         ImageButton editProfileButton = view.findViewById(R.id.edit_profile_button);
         Button logsButton = view.findViewById(R.id.landing_logs_button);

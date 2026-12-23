@@ -77,6 +77,7 @@ public class mcAccountSpinner extends AppCompatSpinner implements AdapterView.On
     /* When a login is performed in the background, we need to know where we are */
     private final static int MAX_LOGIN_STEP = 5;
     private int mLoginStep = 0;
+    private boolean mShowLoginBar = true;
 
     /* Login listeners */
     private final ProgressListener mProgressListener = step -> {
@@ -181,9 +182,16 @@ public class mcAccountSpinner extends AppCompatSpinner implements AdapterView.On
     @Override
     public final void onNothingSelected(AdapterView<?> parent) {}
 
+    /** 랜딩 화면처럼 하단 로그인 진행선을 숨겨야 할 때 사용한다. */
+    public void setShowLoginBar(boolean show) {
+        mShowLoginBar = show;
+        invalidate();
+    }
+
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if(!mShowLoginBar) return;
         if(mLoginBarWidth == -1) mLoginBarWidth = getWidth(); // Initial draw
 
         float bottom = getHeight() - mLoginBarPaint.getStrokeWidth()/2;
