@@ -29,6 +29,9 @@ public final class EunwolDistributionSync {
     private static final String DISTRIBUTION_URL = "https://eunwol.duckdns.org/launcher/distribution.json";
     private static final String RESOURCE_PACK_URL = "https://eunwol.duckdns.org/v1/resourcepack";
     private static final String GIRAFFE_PACK_NAME = "eunwol-giraffe-resourcepack.zip";
+    private static final String FONT_PACK_URL = "https://eunwol.duckdns.org/launcher/eunwol-fontpack.zip";
+    private static final String FONT_PACK_NAME = "eunwol-fontpack.zip";
+    private static final String FONT_PACK_SHA256 = "3cead27f413c7a709975413efab5935ab65429f0c7c10ce72c484ee0bb54420e";
 
     private static boolean sStarted;
 
@@ -93,6 +96,7 @@ public final class EunwolDistributionSync {
         }
 
         DownloadGiraffePack(gameDir, extraPacks);
+        downloadFontPack(gameDir, extraPacks);
         enableResourcePacks(gameDir, extraPacks);
         Log.i(TAG, "은월 배포 동기화 완료: " + extraPacks.size() + "개 리소스팩");
     }
@@ -106,8 +110,9 @@ public final class EunwolDistributionSync {
         return "sodium".equals(modId) || "sodium".equals(jarModId)
                 || "iris".equals(modId) || "iris".equals(jarModId)
                 || "dawn".equals(modId) || "dawn".equals(jarModId)
+                || "axiom".equals(modId) || "axiom".equals(jarModId)
                 || id.startsWith("generated:sodium:") || id.startsWith("generated:iris:")
-                || id.startsWith("generated:dawn:");
+                || id.startsWith("generated:dawn:") || id.startsWith("generated:axiom:");
     }
 
     private static void downloadModule(File gameDir, JSONObject artifact, String prefix) throws Exception {
@@ -170,6 +175,19 @@ public final class EunwolDistributionSync {
             packs.add(0, GIRAFFE_PACK_NAME);
         } catch (Exception e) {
             Log.w(TAG, "기린 리소스팩 동기화 실패", e);
+        }
+    }
+
+    private static void downloadFontPack(File gameDir, List<String> packs) {
+        try {
+            File target = new File(gameDir, "resourcepacks/" + FONT_PACK_NAME);
+            if (!(target.isFile() && FONT_PACK_SHA256.equals(hash(target, "SHA-256")))) {
+                downloadVerified(FONT_PACK_URL, target, FONT_PACK_SHA256, "SHA-256", FONT_PACK_NAME);
+            }
+            // Giraffe 리소스팩의 폰트 정의가 참조하는 폰트 파일을 공급한다.
+            packs.add(Math.min(1, packs.size()), FONT_PACK_NAME);
+        } catch (Exception e) {
+            Log.w(TAG, "은월 폰트 리소스팩 동기화 실패", e);
         }
     }
 
