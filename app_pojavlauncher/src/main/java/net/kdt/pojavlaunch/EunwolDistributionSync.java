@@ -101,10 +101,13 @@ public final class EunwolDistributionSync {
         String modId = module.optString("modId");
         String jarModId = module.optString("jarModId");
         String id = module.optString("id");
-        // Sodium/Iris는 Amethyst가 Android에서 지원하지 않는다고 명시적으로 차단한다.
+        // Sodium/Iris는 Amethyst가 Android에서 지원하지 않으며,
+        // Dawn Loader는 linux-arm 플랫폼을 지원하지 않는다.
         return "sodium".equals(modId) || "sodium".equals(jarModId)
                 || "iris".equals(modId) || "iris".equals(jarModId)
-                || id.startsWith("generated:sodium:") || id.startsWith("generated:iris:");
+                || "dawn".equals(modId) || "dawn".equals(jarModId)
+                || id.startsWith("generated:sodium:") || id.startsWith("generated:iris:")
+                || id.startsWith("generated:dawn:");
     }
 
     private static void downloadModule(File gameDir, JSONObject artifact, String prefix) throws Exception {
