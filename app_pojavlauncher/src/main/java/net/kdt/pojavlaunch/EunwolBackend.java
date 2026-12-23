@@ -42,6 +42,7 @@ public final class EunwolBackend {
     private static volatile String refreshToken;
     private static volatile boolean heartbeatStarted;
     private static ScheduledExecutorService heartbeatExecutor;
+    private static volatile androidx.appcompat.app.AlertDialog approvalDialog;
 
     private EunwolBackend() {
     }
@@ -62,48 +63,117 @@ public final class EunwolBackend {
         // 모바일은 별도 HWID를 강제하지 않는다. 게임 JVM의 CoreAuth HWID와
         // 불일치하지 않도록 여기서는 hwidHash를 생략한다.
 
-        HttpResult result = request("POST", "/v1/launcher/session/start", null, body);
-        JSONObject response = result.json();
-        String status = response.optString("status");
-        if (result.status == 200 && "approved".equals(status) && response.optString("sessionToken", "").length() > 0) {
-            sessionToken = response.optString("sessionToken", null);
-            modToken = response.optString("modToken", null);
-            refreshToken = response.optString("refreshToken", null);
-
-            // 게임 실행용 자식 세션을 발급받는다. 실패하면 부모 토큰을 그대로 사용한다.
-            try {
-                JSONObject childBody = new JSONObject();
-                childBody.put("clientId", java.util.UUID.randomUUID().toString());
-                HttpResult child = request("POST", "/v1/mod/session/child", sessionToken, childBody);
-                if (child.status == 200) {
-                    JSONObject childJson = child.json();
-                    if (childJson.optString("modToken", "").length() > 0) modToken = childJson.optString("modToken");
-                    if (childJson.optString("refreshToken", "").length() > 0) refreshToken = childJson.optString("refreshToken");
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "게임 자식 세션 발급 실패, 부모 토큰 사용", e);
+        HttpResult result = null;
+        JSONObject response = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            result = request("POST", "/v1/launcher/session/start", null, body);
+            response = result.json();
+            String status = response.optString("status");
+            if (result.status == 200 && "approved".equals(status)
+                    && response.optString("sessionToken", "").length() > 0) {
+                break;
             }
-
-            writeCustomEnv();
-            startHeartbeat();
-            Log.i(TAG, "은월 백엔드 세션 승인 완료");
-            return;
+            if ("pending".equals(status) || response.optString("pendingToken", "").length() > 0) {
+                String pendingToken = response.optString("pendingToken", "");
+                String requestId = response.optString("requestId", "");
+                if (pendingToken.trim().isEmpty()) {
+                    throw new IOException("관리자 승인 정보가 없습니다. 요청번호: " + requestId);
+                }
+                waitForApproval(activity, pendingToken, requestId);
+                continue;
+            }
+            throwSessionError(result);
         }
 
-        if ("pending".equals(status)) {
-            String requestId = response.optString("requestId", "");
-            throw new IOException("관리자 승인 대기 중입니다. 요청번호: " + requestId);
+        String status = response == null ? "" : response.optString("status");
+        if (result == null || result.status != 200 || !"approved".equals(status)
+                || response.optString("sessionToken", "").length() == 0) {
+            throw new IOException("은월 백엔드 승인에 실패했습니다.");
         }
-        if (result.status == 403) {
-            JSONObject error = response.optJSONObject("error");
-            String message = error != null ? error.optString("message") : response.optString("message");
-            throw new IOException(message == null || message.isBlank() ? "사용할 수 없는 계정입니다." : message);
+        sessionToken = response.optString("sessionToken", null);
+        modToken = response.optString("modToken", null);
+        refreshToken = response.optString("refreshToken", null);
+
+        // 게임 실행용 자식 세션을 발급받는다. 실패하면 부모 토큰을 그대로 사용한다.
+        try {
+            JSONObject childBody = new JSONObject();
+            childBody.put("clientId", java.util.UUID.randomUUID().toString());
+            HttpResult child = request("POST", "/v1/mod/session/child", sessionToken, childBody);
+            if (child.status == 200) {
+                JSONObject childJson = child.json();
+                if (childJson.optString("modToken", "").length() > 0) modToken = childJson.optString("modToken");
+                if (childJson.optString("refreshToken", "").length() > 0) refreshToken = childJson.optString("refreshToken");
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "게임 자식 세션 발급 실패, 부모 토큰 사용", e);
         }
-        if (result.status == 426) {
-            throw new IOException("런처 버전이 오래되었습니다.");
-        }
+
+        writeCustomEnv();
+        startHeartbeat();
+        Log.i(TAG, "은월 백엔드 세션 승인 완료");
+    }
+
+    private static void throwSessionError(HttpResult result) throws IOException {
+        JSONObject response = result.json();
         JSONObject error = response.optJSONObject("error");
-        throw new IOException(error != null ? error.optString("message") : ("은월 백엔드 세션 오류 (HTTP " + result.status + ")"));
+        String message = error != null ? error.optString("message") : response.optString("message");
+        if (result.status == 426) throw new IOException("런처 버전이 오래되었습니다.");
+        if (message == null || message.trim().isEmpty()) {
+            if (result.status == 403) message = "사용할 수 없는 계정입니다.";
+            else message = "은월 백엔드 세션 오류 (HTTP " + result.status + ")";
+        }
+        throw new IOException(message);
+    }
+
+    private static void waitForApproval(Activity activity, String pendingToken, String requestId) throws Exception {
+        showApprovalDialog(activity, requestId);
+        long deadline = java.lang.System.currentTimeMillis() + 5 * 60 * 1000L;
+        try {
+            while (java.lang.System.currentTimeMillis() < deadline) {
+                Thread.sleep(3000);
+                HttpResult result = request("GET", "/v1/launcher/status", pendingToken, null);
+                JSONObject response = result.json();
+                if (result.status == 200 && "approved".equals(response.optString("status"))) {
+                    return;
+                }
+                if (result.status == 403) {
+                    throwSessionError(result);
+                }
+                if (result.status == 401) {
+                    throw new IOException("승인 정보가 만료되었습니다. 다시 로그인해 주세요.");
+                }
+            }
+            throw new IOException("관리자 승인 대기 시간이 초과되었습니다. 요청번호: " + requestId);
+        } finally {
+            dismissApprovalDialog(activity);
+        }
+    }
+
+    private static void showApprovalDialog(Activity activity, String requestId) {
+        activity.runOnUiThread(() -> {
+            try {
+                approvalDialog = new androidx.appcompat.app.AlertDialog.Builder(activity)
+                        .setTitle("은월 승인 대기")
+                        .setMessage("관리자 승인을 기다리는 중입니다.\n요청번호: " + requestId
+                                + "\n\n승인되면 자동으로 계속됩니다.")
+                        .setCancelable(false)
+                        .show();
+            } catch (Exception e) {
+                Log.w(TAG, "승인 대기 창 표시 실패", e);
+            }
+        });
+    }
+
+    private static void dismissApprovalDialog(Activity activity) {
+        activity.runOnUiThread(() -> {
+            if (approvalDialog != null) {
+                try {
+                    approvalDialog.dismiss();
+                } catch (Exception ignored) {
+                }
+                approvalDialog = null;
+            }
+        });
     }
 
     public static String getSessionToken() {

@@ -86,10 +86,10 @@ android {
             keyPassword "android"
         }
         customRelease {
-            storeFile file("aamc_upload.jks")
-            storePassword System.getenv("GPLAY_KEYSTORE_PASSWORD")
-            keyAlias "android_github_release"
-            keyPassword System.getenv("GPLAY_KEYSTORE_PASSWORD")
+            storeFile file("eunwol-release.jks")
+            storePassword System.getenv("EUNWOL_KEYSTORE_PASSWORD")
+            keyAlias "eunwol"
+            keyPassword System.getenv("EUNWOL_KEYSTORE_PASSWORD")
         }
         googlePlayBuild {
             storeFile file("upload.jks")
@@ -142,8 +142,7 @@ android {
             // Don't set to true or java.awt will be a.a or something similar.
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // TODO: 운영 릴리즈 서명키로 교체. 현재 모바일 테스트 빌드는 디버그 키로 서명한다.
-            signingConfig signingConfigs.customDebug
+            signingConfig signingConfigs.customRelease
             // defaultConfig already set
             // multiDexEnabled = true
             // debuggable = true
