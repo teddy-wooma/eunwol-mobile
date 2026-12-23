@@ -113,6 +113,7 @@ public final class EunwolDistributionSync {
         for (int attempt = 1; attempt <= 3; attempt++) {
             File tmp = new File(target.getAbsolutePath() + ".tmp");
             try {
+                FileUtils.ensureParentDirectory(target);
                 try (FileOutputStream output = new FileOutputStream(tmp)) {
                     DownloadUtils.download(url, output);
                 }
