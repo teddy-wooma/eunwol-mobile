@@ -118,7 +118,8 @@ public final class EunwolDistributionSync {
                 }
                 String actual = hash(tmp, algorithm);
                 if (!expected.isEmpty() && !expected.equalsIgnoreCase(actual)) {
-                    throw new IOException(algorithm + " 불일치: " + label);
+                    throw new IOException(algorithm + " 불일치: " + label
+                            + " expected=" + expected + " actual=" + actual + " size=" + tmp.length());
                 }
                 FileUtils.ensureParentDirectory(target);
                 if (target.exists() && !target.delete()) {
