@@ -77,6 +77,10 @@ public final class EunwolDistributionSync {
                 JSONObject artifact = module.optJSONObject("artifact");
                 if (artifact == null) continue;
                 if ("FabricMod".equals(type)) {
+                    if (isAndroidExcluded(module)) {
+                        Log.i(TAG, "Android 제외 모드: " + module.optString("name"));
+                        continue;
+                    }
                     downloadModule(gameDir, artifact, "mods/");
                 } else if ("File".equals(type)) {
                     String path = artifact.optString("path");
@@ -91,6 +95,14 @@ public final class EunwolDistributionSync {
         DownloadGiraffePack(gameDir, extraPacks);
         enableResourcePacks(gameDir, extraPacks);
         Log.i(TAG, "은월 배포 동기화 완료: " + extraPacks.size() + "개 리소스팩");
+    }
+
+    private static boolean isAndroidExcluded(JSONObject module) {
+        String modId = module.optString("modId");
+        String jarModId = module.optString("jarModId");
+        // Sodium/Iris는 Amethyst가 Android에서 지원하지 않는다고 명시적으로 차단한다.
+        return "sodium".equals(modId) || "sodium".equals(jarModId)
+                || "iris".equals(modId) || "iris".equals(jarModId);
     }
 
     private static void downloadModule(File gameDir, JSONObject artifact, String prefix) throws Exception {
