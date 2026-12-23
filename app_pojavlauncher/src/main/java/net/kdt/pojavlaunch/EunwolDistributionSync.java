@@ -104,15 +104,36 @@ public final class EunwolDistributionSync {
             return;
         }
         Log.i(TAG, "다운로드: " + path);
-        File tmp = new File(target.getAbsolutePath() + ".tmp");
-        DownloadUtils.downloadFile(url, tmp);
-        if (!md5.isEmpty() && !md5.equals(hash(tmp, "MD5"))) {
-            tmp.delete();
-            throw new IOException("MD5 불일치: " + path);
+        downloadVerified(url, target, md5, "MD5", path);
+    }
+
+    private static void downloadVerified(String url, File target, String expected, String algorithm,
+                                         String label) throws Exception {
+        Exception last = null;
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            File tmp = new File(target.getAbsolutePath() + ".tmp");
+            try {
+                try (FileOutputStream output = new FileOutputStream(tmp)) {
+                    DownloadUtils.download(url, output);
+                }
+                String actual = hash(tmp, algorithm);
+                if (!expected.isEmpty() && !expected.equalsIgnoreCase(actual)) {
+                    throw new IOException(algorithm + " 불일치: " + label);
+                }
+                FileUtils.ensureParentDirectory(target);
+                if (target.exists() && !target.delete()) {
+                    throw new IOException("기존 파일을 교체하지 못했습니다: " + target);
+                }
+                if (!tmp.renameTo(target)) throw new IOException("파일을 저장하지 못했습니다: " + target);
+                return;
+            } catch (Exception e) {
+                last = e;
+                if (tmp.isFile()) tmp.delete();
+                Log.w(TAG, "다운로드 재시도 " + attempt + "/3: " + label, e);
+                if (attempt < 3) Thread.sleep(1000L * attempt);
+            }
         }
-        FileUtils.ensureParentDirectory(target);
-        if (target.exists() && !target.delete()) throw new IOException("기존 파일을 교체하지 못했습니다: " + target);
-        if (!tmp.renameTo(target)) throw new IOException("파일을 저장하지 못했습니다: " + target);
+        throw last != null ? last : new IOException("파일을 다운로드하지 못했습니다: " + label);
     }
 
     private static void DownloadGiraffePack(File gameDir, List<String> packs) {
@@ -124,19 +145,9 @@ public final class EunwolDistributionSync {
             String expected = pack.optString("hash").toLowerCase();
             if (url.isEmpty() || expected.isEmpty()) return;
             File target = new File(gameDir, "resourcepacks/" + GIRAFFE_PACK_NAME);
-            if (target.isFile() && expected.equals(hash(target, "SHA-1"))) {
-                packs.add(0, GIRAFFE_PACK_NAME);
-                return;
+            if (!(target.isFile() && expected.equals(hash(target, "SHA-1")))) {
+                downloadVerified(url, target, expected, "SHA-1", GIRAFFE_PACK_NAME);
             }
-            File tmp = new File(target.getAbsolutePath() + ".tmp");
-            DownloadUtils.downloadFile(url, tmp);
-            if (!expected.equals(hash(tmp, "SHA-1"))) {
-                tmp.delete();
-                throw new IOException("기린 리소스팩 SHA-1 불일치");
-            }
-            FileUtils.ensureParentDirectory(target);
-            if (target.exists() && !target.delete()) throw new IOException("기존 기린 리소스팩을 교체하지 못했습니다.");
-            if (!tmp.renameTo(target)) throw new IOException("기린 리소스팩 저장 실패");
             packs.add(0, GIRAFFE_PACK_NAME);
         } catch (Exception e) {
             Log.w(TAG, "기린 리소스팩 동기화 실패", e);
