@@ -287,12 +287,11 @@ public final class EunwolBackend {
         InputStream input = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
         String responseText = "";
         if (input != null) {
-            try (InputStream stream = input; BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-                StringBuilder builder = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) builder.append(line);
-                responseText = builder.toString();
+            try (InputStream stream = input; java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream()) {
+                byte[] buffer = new byte[65536];
+                int read;
+                while ((read = stream.read(buffer)) >= 0) bytes.write(buffer, 0, read);
+                responseText = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
             }
         }
         connection.disconnect();
