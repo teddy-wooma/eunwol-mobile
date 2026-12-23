@@ -69,6 +69,21 @@ public final class EunwolBackend {
             sessionToken = response.optString("sessionToken", null);
             modToken = response.optString("modToken", null);
             refreshToken = response.optString("refreshToken", null);
+
+            // 게임 실행용 자식 세션을 발급받는다. 실패하면 부모 토큰을 그대로 사용한다.
+            try {
+                JSONObject childBody = new JSONObject();
+                childBody.put("clientId", java.util.UUID.randomUUID().toString());
+                HttpResult child = request("POST", "/v1/mod/session/child", sessionToken, childBody);
+                if (child.status == 200) {
+                    JSONObject childJson = child.json();
+                    if (childJson.optString("modToken", "").length() > 0) modToken = childJson.optString("modToken");
+                    if (childJson.optString("refreshToken", "").length() > 0) refreshToken = childJson.optString("refreshToken");
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "게임 자식 세션 발급 실패, 부모 토큰 사용", e);
+            }
+
             writeCustomEnv();
             startHeartbeat();
             Log.i(TAG, "은월 백엔드 세션 승인 완료");
@@ -89,6 +104,45 @@ public final class EunwolBackend {
         }
         JSONObject error = response.optJSONObject("error");
         throw new IOException(error != null ? error.optString("message") : ("은월 백엔드 세션 오류 (HTTP " + result.status + ")"));
+    }
+
+    public static String getSessionToken() {
+        return sessionToken;
+    }
+
+    public static JSONObject getJson(String path, String token) throws Exception {
+        return request("GET", path, token, null).json();
+    }
+
+    public static String getString(String path, String token) throws Exception {
+        return request("GET", path, token, null).body;
+    }
+
+    public static byte[] getBytes(String path, String token) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(BASE_URL + path).openConnection();
+        connection.setConnectTimeout(HTTP_TIMEOUT_MS);
+        connection.setReadTimeout(HTTP_TIMEOUT_MS);
+        connection.setRequestMethod("GET");
+        connection.setRequestProperty("User-Agent", "은월 런처/Android " + LAUNCHER_VERSION);
+        if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
+        try {
+            int status = connection.getResponseCode();
+            InputStream input = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            if (status < 200 || status >= 300) {
+                throw new IOException("은월 백엔드 다운로드 오류 (HTTP " + status + ")");
+            }
+            java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+            if (input != null) {
+                try (InputStream stream = input) {
+                    byte[] buffer = new byte[65536];
+                    int read;
+                    while ((read = stream.read(buffer)) >= 0) output.write(buffer, 0, read);
+                }
+            }
+            return output.toByteArray();
+        } finally {
+            connection.disconnect();
+        }
     }
 
     private static void startHeartbeat() {

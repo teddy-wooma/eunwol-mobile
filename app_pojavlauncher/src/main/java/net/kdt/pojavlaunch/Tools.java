@@ -431,6 +431,7 @@ public final class Tools {
         LauncherProfiles.load();
         File gamedir = Tools.getGameDirPath(minecraftProfile);
         EunwolBackend.prepare(activity, minecraftAccount);
+        if (EunwolBackend.getSessionToken() != null) EunwolSecureMods.sync(gamedir);
         startControllableMitigation(activity, gamedir);
         startOldLegacy4JMitigation(activity, gamedir);
         if(affectedByLTWRenderDistanceIssue()) {
