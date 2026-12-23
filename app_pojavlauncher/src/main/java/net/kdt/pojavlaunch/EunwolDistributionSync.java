@@ -100,9 +100,11 @@ public final class EunwolDistributionSync {
     private static boolean isAndroidExcluded(JSONObject module) {
         String modId = module.optString("modId");
         String jarModId = module.optString("jarModId");
+        String id = module.optString("id");
         // Sodium/Iris는 Amethyst가 Android에서 지원하지 않는다고 명시적으로 차단한다.
         return "sodium".equals(modId) || "sodium".equals(jarModId)
-                || "iris".equals(modId) || "iris".equals(jarModId);
+                || "iris".equals(modId) || "iris".equals(jarModId)
+                || id.startsWith("generated:sodium:") || id.startsWith("generated:iris:");
     }
 
     private static void downloadModule(File gameDir, JSONObject artifact, String prefix) throws Exception {
