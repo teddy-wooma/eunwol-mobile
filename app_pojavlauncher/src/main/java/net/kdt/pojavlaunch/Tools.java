@@ -430,6 +430,7 @@ public final class Tools {
         }
         LauncherProfiles.load();
         File gamedir = Tools.getGameDirPath(minecraftProfile);
+        EunwolSetup.writeUpdaterConfig(gamedir);
         EunwolLaunchOverlay.setStatus(activity, "은월 서버 승인 확인 중..");
         EunwolBackend.prepare(activity, minecraftAccount);
         if (EunwolBackend.getSessionToken() != null) {

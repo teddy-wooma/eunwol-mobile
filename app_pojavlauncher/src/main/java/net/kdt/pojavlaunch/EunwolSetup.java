@@ -69,6 +69,13 @@ public final class EunwolSetup {
         Log.i(TAG, "은월 기본 프로필 생성: " + versionId);
     }
 
+    public static void writeUpdaterConfig(File gameDir) throws Exception {
+        File configDir = new File(gameDir, "config");
+        FileUtils.ensureDirectory(configDir);
+        File configFile = new File(configDir, "giraffe-updater.json");
+        Tools.write(configFile.getAbsolutePath(), "{\n  \"enabled\": false\n}\n");
+    }
+
     private static String findEunwolProfileKey() {
         if (LauncherProfiles.mainProfileJson == null || LauncherProfiles.mainProfileJson.profiles == null) {
             return null;

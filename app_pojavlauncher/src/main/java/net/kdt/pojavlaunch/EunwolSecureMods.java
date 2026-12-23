@@ -64,10 +64,9 @@ public final class EunwolSecureMods {
             String encName = entry.optString("file", "");
             String jarName = entry.optString("jar", "");
             if (encName.isEmpty() || jarName.isEmpty()) continue;
-            // PC 전용 대용량 에셋 모드와 PC 전용 자동 업데이터는 Android에서 제외한다.
-            // giraffe-clientinfo는 자동 업데이터가 System.exit(0)을 호출해 게임을 종료시킨다.
+            // PC 전용 대용량 에셋 모드와 PC 전용 임베디드 브라우저는 Android에서 제외한다.
+            // giraffe-clientinfo는 서버 접속에 필요하므로 포함하되, 자동 업데이트 설정을 끈다.
             if (jarName.startsWith("giraffe-assets-")
-                    || jarName.startsWith("giraffe-clientinfo-")
                     || jarName.startsWith("mcef-modern-")) {
                 Log.i(TAG, "Android 제외 보안 모드: " + jarName);
                 continue;
