@@ -5,6 +5,10 @@ import android.util.Log;
 
 import net.kdt.pojavlaunch.utils.FileUtils;
 
+import org.bouncycastle.crypto.engines.AESEngine;
+import org.bouncycastle.crypto.modes.GCMBlockCipher;
+import org.bouncycastle.crypto.params.AEADParameters;
+import org.bouncycastle.crypto.params.KeyParameter;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -64,10 +68,9 @@ public final class EunwolSecureMods {
             String encName = entry.optString("file", "");
             String jarName = entry.optString("jar", "");
             if (encName.isEmpty() || jarName.isEmpty()) continue;
-            // PC 전용 대용량 에셋 모드와 PC 전용 임베디드 브라우저는 Android에서 제외한다.
+            // PC 전용 임베디드 브라우저는 Android에서 제외한다.
             // giraffe-clientinfo는 서버 접속에 필요하므로 포함하되, 자동 업데이트 설정을 끈다.
-            if (jarName.startsWith("giraffe-assets-")
-                    || jarName.startsWith("mcef-modern-")) {
+            if (jarName.startsWith("mcef-modern-")) {
                 Log.i(TAG, "Android 제외 보안 모드: " + jarName);
                 continue;
             }
@@ -127,20 +130,24 @@ public final class EunwolSecureMods {
         byte[] nonce = Arrays.copyOfRange(header, 8, 20);
         byte[] tag = Arrays.copyOfRange(header, 20, 36);
 
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, nonce));
+        GCMBlockCipher cipher = new GCMBlockCipher(new AESEngine());
+        cipher.init(false, new AEADParameters(new KeyParameter(key), 128, nonce, new byte[0]));
 
         try (InputStream input = new FileInputStream(source);
              FileOutputStream output = new FileOutputStream(target)) {
             skipFully(input, HEADER_SIZE);
             byte[] buffer = new byte[65536];
+            byte[] out = new byte[65536 + 64];
             int read;
             while ((read = input.read(buffer)) >= 0) {
-                byte[] plain = cipher.update(buffer, 0, read);
-                if (plain != null && plain.length > 0) output.write(plain);
+                int n = cipher.processBytes(buffer, 0, read, out, 0);
+                if (n > 0) output.write(out, 0, n);
             }
-            byte[] tail = cipher.doFinal(tag);
-            if (tail != null && tail.length > 0) output.write(tail);
+            // BC GCMBlockCipher는 ciphertext 뒤에 인증 태그가 이어져야 한다.
+            int tagOut = cipher.processBytes(tag, 0, tag.length, out, 0);
+            if (tagOut > 0) output.write(out, 0, tagOut);
+            int tail = cipher.doFinal(out, 0);
+            if (tail > 0) output.write(out, 0, tail);
         }
     }
 
