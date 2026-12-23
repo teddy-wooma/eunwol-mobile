@@ -9,8 +9,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -27,6 +29,7 @@ import javax.crypto.spec.SecretKeySpec;
 public final class EunwolSecureMods {
     private static final String TAG = "EunwolSecureMods";
     private static final byte[] MAGIC = "EUNWOLM1".getBytes(StandardCharsets.US_ASCII);
+    private static final int HEADER_SIZE = 8 + 12 + 16;
 
     private EunwolSecureMods() {
     }
@@ -62,18 +65,37 @@ public final class EunwolSecureMods {
             String jarName = entry.optString("jar", "");
             if (encName.isEmpty() || jarName.isEmpty()) continue;
 
+            File target = new File(modsDir, jarName);
+            long plainSize = entry.optLong("plainSize", -1L);
+            if (target.isFile() && (plainSize < 0 || target.length() == plainSize)) {
+                installed++;
+                continue;
+            }
+
             String encoded = URLEncoder.encode(encName, "UTF-8").replace("+", "%20");
             String version = entry.optString("sha256", "");
-            byte[] payload = EunwolBackend.getBytes("/secure-mods/" + encoded + "?v=" + version, null);
-            if (!version.isEmpty() && !version.equalsIgnoreCase(hex(sha256(payload)))) {
-                throw new IOException("보안 모드 다운로드 검증 실패: " + jarName);
+            File encTmp = new File(modsDir, jarName + ".enc.tmp");
+            File plainTmp = new File(modsDir, jarName + ".plain.tmp");
+            try {
+                EunwolBackend.downloadToFile("/secure-mods/" + encoded + "?v=" + version, null, encTmp);
+                if (!version.isEmpty() && !version.equalsIgnoreCase(sha256(encTmp))) {
+                    throw new IOException("보안 모드 다운로드 검증 실패: " + jarName);
+                }
+                decryptFile(encTmp, plainTmp, key);
+                if (plainSize >= 0 && plainTmp.length() != plainSize) {
+                    throw new IOException("보안 모드 복호화 크기 불일치: " + jarName);
+                }
+                if (target.exists() && !target.delete()) {
+                    throw new IOException("보안 모드 교체 실패: " + jarName);
+                }
+                if (!plainTmp.renameTo(target)) {
+                    throw new IOException("보안 모드 저장 실패: " + jarName);
+                }
+                installed++;
+            } finally {
+                if (encTmp.isFile()) encTmp.delete();
+                if (plainTmp.isFile()) plainTmp.delete();
             }
-            byte[] jar = decrypt(payload, key);
-            File target = new File(modsDir, jarName);
-            try (FileOutputStream output = new FileOutputStream(target)) {
-                output.write(jar);
-            }
-            installed++;
         }
         Log.i(TAG, "보안 모드 준비 완료: " + installed + "개");
     }
@@ -85,32 +107,65 @@ public final class EunwolSecureMods {
         return MessageDigest.isEqual(expected, hexToBytes(signature));
     }
 
-    private static byte[] decrypt(byte[] payload, byte[] key) throws Exception {
-        if (payload.length < 36 || !startsWithMagic(payload)) {
-            throw new IOException("보안 모드 암호화 형식이 올바르지 않습니다.");
+    private static void decryptFile(File source, File target, byte[] key) throws Exception {
+        byte[] header = new byte[HEADER_SIZE];
+        try (InputStream input = new FileInputStream(source)) {
+            readFully(input, header);
         }
-        byte[] nonce = Arrays.copyOfRange(payload, 8, 20);
-        byte[] tag = Arrays.copyOfRange(payload, 20, 36);
-        byte[] ciphertext = Arrays.copyOfRange(payload, 36, payload.length);
+        for (int i = 0; i < MAGIC.length; i++) {
+            if (header[i] != MAGIC[i]) {
+                throw new IOException("보안 모드 암호화 형식이 올바르지 않습니다.");
+            }
+        }
+        byte[] nonce = Arrays.copyOfRange(header, 8, 20);
+        byte[] tag = Arrays.copyOfRange(header, 20, 36);
+
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, nonce));
-        cipher.updateAAD(new byte[0]);
-        // JCE의 GCM은 ciphertext와 tag를 합친 입력을 요구한다.
-        byte[] combined = new byte[ciphertext.length + tag.length];
-        System.arraycopy(ciphertext, 0, combined, 0, ciphertext.length);
-        System.arraycopy(tag, 0, combined, ciphertext.length, tag.length);
-        return cipher.doFinal(combined);
-    }
 
-    private static boolean startsWithMagic(byte[] payload) {
-        for (int i = 0; i < MAGIC.length; i++) {
-            if (payload[i] != MAGIC[i]) return false;
+        try (InputStream input = new FileInputStream(source);
+             FileOutputStream output = new FileOutputStream(target)) {
+            skipFully(input, HEADER_SIZE);
+            byte[] buffer = new byte[65536];
+            int read;
+            while ((read = input.read(buffer)) >= 0) {
+                byte[] plain = cipher.update(buffer, 0, read);
+                if (plain != null && plain.length > 0) output.write(plain);
+            }
+            byte[] tail = cipher.doFinal(tag);
+            if (tail != null && tail.length > 0) output.write(tail);
         }
-        return true;
     }
 
-    private static byte[] sha256(byte[] data) throws Exception {
-        return MessageDigest.getInstance("SHA-256").digest(data);
+    private static void readFully(InputStream input, byte[] target) throws IOException {
+        int offset = 0;
+        while (offset < target.length) {
+            int read = input.read(target, offset, target.length - offset);
+            if (read < 0) throw new IOException("보안 모드 파일이 잘렸습니다.");
+            offset += read;
+        }
+    }
+
+    private static void skipFully(InputStream input, long amount) throws IOException {
+        long remaining = amount;
+        while (remaining > 0) {
+            long skipped = input.skip(remaining);
+            if (skipped <= 0) {
+                if (input.read() < 0) throw new IOException("보안 모드 파일이 잘렸습니다.");
+                skipped = 1;
+            }
+            remaining -= skipped;
+        }
+    }
+
+    private static String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = new FileInputStream(file)) {
+            byte[] buffer = new byte[65536];
+            int read;
+            while ((read = input.read(buffer)) >= 0) digest.update(buffer, 0, read);
+        }
+        return hex(digest.digest());
     }
 
     private static String hex(byte[] data) {

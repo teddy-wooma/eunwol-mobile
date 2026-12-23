@@ -188,6 +188,30 @@ public final class EunwolBackend {
         return request("GET", path, token, null).body;
     }
 
+    public static void downloadToFile(String path, String token, File target) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(BASE_URL + path).openConnection();
+        connection.setConnectTimeout(HTTP_TIMEOUT_MS);
+        connection.setReadTimeout(HTTP_TIMEOUT_MS);
+        connection.setRequestMethod("GET");
+        connection.setRequestProperty("User-Agent", "은월 런처/Android " + LAUNCHER_VERSION);
+        if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
+        try {
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                throw new IOException("은월 백엔드 다운로드 오류 (HTTP " + status + ")");
+            }
+            FileUtils.ensureParentDirectory(target);
+            try (InputStream input = connection.getInputStream();
+                 FileOutputStream output = new FileOutputStream(target)) {
+                byte[] buffer = new byte[65536];
+                int read;
+                while ((read = input.read(buffer)) >= 0) output.write(buffer, 0, read);
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     public static byte[] getBytes(String path, String token) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(BASE_URL + path).openConnection();
         connection.setConnectTimeout(HTTP_TIMEOUT_MS);
