@@ -103,8 +103,8 @@ android {
         applicationId "kr.eunwol.launcher"
         minSdkVersion 21
         targetSdkVersion 34
-        versionCode 10000000
-        versionName "1.0.76"
+        versionCode 10000001
+        versionName "1.0.77"
         multiDexEnabled true //important
         resValue 'string', 'curseforge_api_key', getCFApiKey()
         externalNativeBuild {

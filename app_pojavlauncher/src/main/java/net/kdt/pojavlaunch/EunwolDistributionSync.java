@@ -71,34 +71,38 @@ public final class EunwolDistributionSync {
         if (server == null) throw new IOException("은월 서버 배포 정보를 찾을 수 없습니다.");
 
         List<String> extraPacks = new ArrayList<>();
-        JSONArray modules = server.optJSONArray("modules");
-        if (modules != null) {
-            for (int i = 0; i < modules.length(); i++) {
-                JSONObject module = modules.optJSONObject(i);
-                if (module == null) continue;
-                String type = module.optString("type");
-                JSONObject artifact = module.optJSONObject("artifact");
-                if (artifact == null) continue;
-                if ("FabricMod".equals(type)) {
-                    if (isAndroidExcluded(module)) {
-                        Log.i(TAG, "Android 제외 모드: " + module.optString("name"));
-                        continue;
-                    }
-                    downloadModule(gameDir, artifact, "mods/");
-                } else if ("File".equals(type)) {
-                    String path = artifact.optString("path");
-                    if (path.startsWith("resourcepacks/")) {
-                        downloadModule(gameDir, artifact, null);
-                        extraPacks.add(new File(path).getName());
-                    }
-                }
-            }
-        }
+        syncModules(gameDir, server.optJSONArray("modules"), extraPacks);
+        // Android 전용 추가 모드는 PC 런처의 일반 배포 목록과 분리한다.
+        syncModules(gameDir, root.optJSONArray("mobileModules"), extraPacks);
 
         DownloadGiraffePack(gameDir, extraPacks);
         downloadFontPack(gameDir, extraPacks);
         enableResourcePacks(gameDir, extraPacks);
         Log.i(TAG, "은월 배포 동기화 완료: " + extraPacks.size() + "개 리소스팩");
+    }
+
+    private static void syncModules(File gameDir, JSONArray modules, List<String> extraPacks) throws Exception {
+        if (modules == null) return;
+        for (int i = 0; i < modules.length(); i++) {
+            JSONObject module = modules.optJSONObject(i);
+            if (module == null) continue;
+            String type = module.optString("type");
+            JSONObject artifact = module.optJSONObject("artifact");
+            if (artifact == null) continue;
+            if ("FabricMod".equals(type)) {
+                if (isAndroidExcluded(module)) {
+                    Log.i(TAG, "Android 제외 모드: " + module.optString("name"));
+                    continue;
+                }
+                downloadModule(gameDir, artifact, "mods/");
+            } else if ("File".equals(type)) {
+                String path = artifact.optString("path");
+                if (path.startsWith("resourcepacks/")) {
+                    downloadModule(gameDir, artifact, null);
+                    extraPacks.add(new File(path).getName());
+                }
+            }
+        }
     }
 
     private static boolean isAndroidExcluded(JSONObject module) {
